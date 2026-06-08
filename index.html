@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>计时器</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#4f6ef7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="计时器">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+/* ========== 全局样式 ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #4f6ef7;
+  --primary-light: #eef1ff;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #3b82f6;
+  --bg: #f0f2f7;
+  --card-bg: #ffffff;
+  --text: #1e293b;
+  --text-secondary: #64748b;
+  --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+.app-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 60px;
+}
+
+/* ========== 头部 ========== */
+.app-header {
+  text-align: center;
+  padding: 32px 0 20px;
+}
+.app-header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+.app-header .subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+/* ========== Tab 导航 ========== */
+.tab-nav {
+  display: flex;
+  gap: 6px;
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 6px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+.tab-btn {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.tab-btn:hover { color: var(--text); background: #f8fafc; }
+.tab-btn.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,110,247,0.35);
+}
+.tab-icon { font-size: 18px; }
+
+/* ========== Tab 内容区 ========== */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ========== 卡片容器 ========== */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.card-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* ========== 按钮样式 ========== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: #3d5ce5; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #16a34a; }
+.btn-warning { background: var(--warning); color: #fff; }
+.btn-warning:hover { background: #d97706; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-outline {
+  background: transparent;
+  border: 1.5px solid var(--border);
+  color: var(--text);
+}
+.btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-lg { padding: 14px 28px; font-size: 16px; }
+
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ========== 计时器网格 ========== */
+.timer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.timer-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  border: 2px solid transparent;
+  transition: all 0.25s ease;
+  position: relative;
+}
+.timer-card.running { border-color: var(--success); }
+.timer-card.paused { border-color: var(--warning); }
+.timer-card.completed { border-color: var(--info); }
+
+.timer-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.timer-name-input {
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  width: 140px;
+  transition: border-color 0.2s;
+}
+.timer-name-input:hover, .timer-name-input:focus {
+  border-color: var(--border);
+  background: #fafbfc;
+  outline: none;
+}
+
+.timer-status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.status-idle { background: #f1f5f9; color: #64748b; }
+.status-running { background: #dcfce7; color: #16a34a; }
+.status-paused { background: #fef3c7; color: #d97706; }
+.status-completed { background: #dbeafe; color: #2563eb; }
+
+.timer-display {
+  font-size: 48px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: "SF Mono", "Cascadia Code", "Consolas", "Microsoft YaHei", monospace;
+  text-align: center;
+  padding: 12px 0;
+  color: var(--text);
+  letter-spacing: 1px;
+}
+.timer-display .ms { font-size: 24px; color: var(--text-secondary); }
+
+.timer-personnel-select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  margin-bottom: 12px;
+  background: #fafbfc;
+  color: var(--text);
+}
+.timer-personnel-select:focus { outline: none; border-color: var(--primary); }
+
+.timer-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+/* ========== 表单元素 ========== */
+.form-group {
+  margin-bottom: 12px;
+}
+.form-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.form-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  transition: border-color 0.2s;
+  background: #fafbfc;
+}
+.form-input:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+.form-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+/* ========== 表格样式 ========== */
+.table-wrapper {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+thead {
+  background: #f8fafc;
+}
+th {
+  padding: 12px 14px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafbfc; }
+
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 14px;
+}
+.rank-1 { background: #fef3c7; color: #b45309; }
+.rank-2 { background: #e2e8f0; color: #475569; }
+.rank-3 { background: #fed7aa; color: #9a3412; }
+.rank-other { background: #f1f5f9; color: #64748b; }
+
+/* ========== 空状态 ========== */
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-secondary);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state p { font-size: 15px; }
+
+/* ========== 筛选栏 ========== */
+.filter-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.filter-bar select, .filter-bar input {
+  padding: 8px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  background: #fafbfc;
+}
+
+/* ========== 记录折叠分组 ========== */
+.record-group-header {
+  transition: background 0.15s;
+}
+.record-group-header:hover {
+  background: #eef2ff !important;
+}
+.record-group-header td {
+  border-bottom: 2px solid var(--border);
+  font-weight: 500;
+}
+
+/* ========== 人员搜索下拉 ========== */
+.personnel-search-wrapper {
+  position: relative;
+}
+.personnel-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  z-index: 100;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+  display: none;
+}
+.personnel-dropdown.show {
+  display: block;
+}
+.personnel-dropdown-item {
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.1s;
+  border-bottom: 1px solid #f1f5f9;
+}
+.personnel-dropdown-item:last-child {
+  border-bottom: none;
+}
+.personnel-dropdown-item:hover {
+  background: #eef2ff;
+  color: var(--primary);
+}
+.personnel-dropdown-item.no-match {
+  color: #94a3b8;
+  cursor: default;
+}
+.personnel-dropdown-item.no-match:hover {
+  background: transparent;
+  color: #94a3b8;
+}
+.personnel-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  font-size: 14px;
+  color: #94a3b8;
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  border-radius: 50%;
+  transition: all 0.15s;
+}
+.personnel-search-clear:hover {
+  color: #ef4444;
+  background: #fef2f2;
+}
+
+/* ========== Toast 提示 ========== */
+.toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  padding: 14px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  font-size: 14px;
+  font-weight: 500;
+  animation: slideIn 0.3s ease;
+  max-width: 360px;
+}
+.toast.success { border-left: 4px solid var(--success); }
+.toast.error { border-left: 4px solid var(--danger); }
+.toast.info { border-left: 4px solid var(--info); }
+
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* ========== 响应式 ========== */
+@media (max-width: 640px) {
+  .timer-grid { grid-template-columns: 1fr; }
+  .timer-display { font-size: 36px; }
+  .tab-btn { font-size: 13px; padding: 10px 12px; }
+  .app-header h1 { font-size: 22px; }
+  .app-container { padding: 12px 8px 40px; }
+  .card { padding: 16px; border-radius: 10px; }
+  .card-header { flex-direction: column; align-items: flex-start; }
+  .btn { padding: 10px 16px; font-size: 14px; }
+  .btn-sm { padding: 8px 12px; font-size: 13px; }
+  .btn-group { gap: 6px; }
+  table { font-size: 12px; }
+  th, td { padding: 8px 6px; }
+  .timer-card { padding: 14px; }
+  .timer-name-input { width: 110px; }
+  .personnel-dropdown { max-height: 160px; }
+  .filter-bar { gap: 6px; }
+  .filter-bar input, .filter-bar select { font-size: 12px; padding: 8px 10px; }
+  .tab-nav { padding: 4px; gap: 3px; }
+}
+
+/* 触摸设备适配 */
+@media (hover: none) and (pointer: coarse) {
+  .btn, .tab-btn, .personnel-dropdown-item {
+    min-height: 42px;
+  }
+  .personnel-search-clear {
+    padding: 8px 12px;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== 登录界面 ==================== -->
+<div id="loginOverlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:#f0f2f7; z-index:9999; display:flex; align-items:center; justify-content:center;">
+  <div style="background:#fff; border-radius:16px; padding:32px 24px; width:90%; max-width:380px; box-shadow:0 20px 60px rgba(0,0,0,0.15); text-align:center;">
+    <div style="font-size:48px; margin-bottom:8px;">⏱️</div>
+    <h2 style="margin-bottom:20px; font-size:22px;">计时器</h2>
+
+    <div style="display:flex; gap:4px; margin-bottom:20px; background:#e2e8f0; border-radius:8px; padding:3px;">
+      <button id="loginTabLogin" class="btn btn-sm" style="flex:1; background:#fff; border-radius:6px;" onclick="switchLoginTab('login')">登录</button>
+      <button id="loginTabRegister" class="btn btn-sm" style="flex:1; background:transparent; border-radius:6px; color:var(--text-secondary);" onclick="switchLoginTab('register')">注册</button>
+    </div>
+
+    <div id="loginFields">
+      <input class="form-input" id="loginUsername" placeholder="用户名" style="margin-bottom:10px;">
+      <input class="form-input" id="loginPassword" type="password" placeholder="密码" style="margin-bottom:6px;">
+      <div id="loginError" style="color:#ef4444; font-size:13px; min-height:20px; margin-bottom:8px;"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="doLogin()">登 录</button>
+    </div>
+
+    <div id="registerFields" style="display:none;">
+      <input class="form-input" id="regUsername" placeholder="设置用户名" style="margin-bottom:10px;">
+      <input class="form-input" id="regPassword" type="password" placeholder="设置密码（6位以上）" style="margin-bottom:10px;">
+      <input class="form-input" id="regPassword2" type="password" placeholder="确认密码" style="margin-bottom:6px;">
+      <div id="regError" style="color:#ef4444; font-size:13px; min-height:20px; margin-bottom:8px;"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="doRegister()">注 册</button>
+    </div>
+  </div>
+</div>
+
+<div class="app-container" id="appContainer" style="display:none;">
+  <!-- 头部 -->
+  <div class="app-header">
+    <div style="display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap;">
+      <h1 style="margin:0;">⏱️ 计时器</h1>
+      <span id="currentUserBadge" style="background:var(--primary-light); color:var(--primary); padding:4px 12px; border-radius:20px; font-size:13px; font-weight:500;"></span>
+      <button onclick="doLogout()" style="background:none; border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; color:var(--text-secondary); cursor:pointer;">退出</button>
+    </div>
+    <button id="pwaInstallBtn" onclick="installPWA()"
+      style="display:none; margin-top:8px; padding:10px 20px; background:var(--primary); color:#fff; border:none; border-radius:8px; font-size:14px; cursor:pointer; align-items:center; gap:6px;">
+      📲 添加到主屏幕
+    </button>
+  </div>
+
+  <!-- Tab 导航 -->
+  <div class="tab-nav">
+    <button class="tab-btn active" data-tab="timer">
+      <span class="tab-icon">🕐</span> 计时器
+    </button>
+    <button class="tab-btn" data-tab="personnel">
+      <span class="tab-icon">👥</span> 人员管理
+    </button>
+    <button class="tab-btn" data-tab="records">
+      <span class="tab-icon">📋</span> 记录存档
+    </button>
+  </div>
+
+  <!-- ==================== Tab 1: 计时器 ==================== -->
+  <div class="tab-content active" id="tab-timer">
+    <!-- 新手提示 -->
+    <div id="timerHelp" style="background:#eef1ff;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#4f6ef7;display:flex;align-items:flex-start;gap:8px;">
+      <span style="font-size:18px;">💡</span>
+      <div>
+        <strong>使用提示：</strong>
+        ① 先在「人员管理」中导入人员 →
+        ② 点击「+ 添加计时器」创建计时器 →
+        ③ 在计时器中关联人员 →
+        ④ 点击「全部开始」或逐个开始计时 →
+        ⑤ 任务完成时点击「✅ 完成」按钮，数据自动同步排名
+        <button style="margin-left:8px;background:none;border:none;color:#4f6ef7;cursor:pointer;font-size:13px;text-decoration:underline;" onclick="document.getElementById('timerHelp').style.display='none'">关闭</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🕐 计时器</span>
+        <div class="btn-group">
+          <button class="btn btn-success btn-sm" onclick="startAllTimers()">▶ 全部开始</button>
+          <button class="btn btn-warning btn-sm" onclick="pauseAllTimers()">⏸ 全部暂停</button>
+          <button class="btn btn-outline btn-sm" onclick="resetAllTimers()">↺ 全部重置</button>
+          <button class="btn btn-primary btn-sm" onclick="addTimer()">+ 添加计时器</button>
+        </div>
+      </div>
+      <!-- 计时器搜索框 -->
+      <div class="filter-bar">
+        <input type="text" id="timerSearch" placeholder="🔍 搜索计时器名称或关联人员..." oninput="renderTimers()" style="flex:1; min-width:200px; padding:10px 14px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; background:#fafbfc;">
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('timerSearch').value='';renderTimers();">清除</button>
+      </div>
+      <div class="timer-grid" id="timerGrid">
+        <!-- 动态渲染：进行中的计时器 -->
+      </div>
+
+      <!-- 已完成计时器折叠区 -->
+      <div id="completedSection" style="margin-top:16px; display:none;">
+        <div class="record-group-header" onclick="toggleCompletedSection()" style="border-radius:8px; padding:10px 16px; background:#f8fafc; border:1px solid var(--border); cursor:pointer; display:flex; align-items:center; gap:8px; user-select:none;">
+          <span id="completedSectionArrow" style="font-size:12px; transition:transform 0.2s;">▶</span>
+          <strong>✅ 已完成</strong>
+          <span id="completedCount" style="color:var(--text-secondary); font-size:13px;">(0)</span>
+          <span style="flex:1;"></span>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteCompletedTimers()" title="仅删除计时器，人员和记录保留">🗑 清除已完成</button>
+        </div>
+        <div id="completedTimerList" style="display:none; border:1px solid var(--border); border-top:none; border-radius:0 0 8px 8px; background:#fafbfc;">
+          <!-- 动态渲染：已完成的计时器（紧凑行） -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Tab 2: 人员管理 ==================== -->
+  <div class="tab-content" id="tab-personnel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">👥 人员列表</span>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" onclick="showAddPersonnelForm()">+ 手动添加</button>
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('importFileInput').click()">📥 导入 Excel</button>
+          <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)">
+          <button class="btn btn-outline btn-sm" onclick="downloadTemplate()">📄 下载模板</button>
+          <button class="btn btn-info btn-sm" onclick="syncTimerData()">🔄 同步计时器数据</button>
+          <button class="btn btn-success btn-sm" onclick="exportPersonnel()">📤 导出排名表</button>
+        </div>
+      </div>
+
+      <!-- 手动添加表单（默认隐藏） -->
+      <div id="addPersonnelForm" style="display:none; margin-bottom:16px; padding:16px; background:#f8fafc; border-radius:8px;">
+        <!-- 单个/批量切换 -->
+        <div style="display:flex; gap:4px; margin-bottom:12px; background:#e2e8f0; border-radius:6px; padding:3px; width:fit-content;">
+          <button id="tabSingle" class="btn btn-sm" style="background:#fff; color:var(--text); border-radius:4px;" onclick="switchAddMode('single')">单个添加</button>
+          <button id="tabBatch" class="btn btn-sm" style="background:transparent; color:var(--text-secondary); border-radius:4px;" onclick="switchAddMode('batch')">批量添加</button>
+        </div>
+
+        <!-- 单个添加 -->
+        <div id="singleAddFields">
+          <div class="form-row">
+            <div class="form-group" style="flex:1; min-width:150px;">
+              <label>姓名 *</label>
+              <input class="form-input" id="newPersonName" placeholder="请输入姓名">
+            </div>
+            <div class="form-group" style="flex:1; min-width:150px;">
+              <label>编号（工号/手机号）</label>
+              <input class="form-input" id="newPersonCode" placeholder="如：A001 或 138xxxx">
+            </div>
+            <div class="form-group" style="flex:1; min-width:150px;">
+              <label>区域</label>
+              <input class="form-input" id="newPersonDept" placeholder="如：华东区">
+            </div>
+            <div class="form-group" style="flex:1; min-width:150px;">
+              <label>备注</label>
+              <input class="form-input" id="newPersonNote" placeholder="可选">
+            </div>
+            <div style="display:flex; gap:6px; align-items:flex-end; padding-bottom:12px;">
+              <button class="btn btn-primary btn-sm" onclick="addPersonnel()">确认添加</button>
+              <button class="btn btn-outline btn-sm" onclick="hideAddPersonnelForm()">取消</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 批量添加 -->
+        <div id="batchAddFields" style="display:none;">
+          <div class="form-group">
+            <label>粘贴人员数据（每行一个，支持格式：序号.姓名，编号 / 姓名,编号 / 姓名 编号）</label>
+            <textarea class="form-input" id="batchPersonnelText" rows="8" placeholder="支持以下格式，每行一个人：&#10;1.张三，A001&#10;2.李四,138xxxx&#10;王五, B003&#10;赵六  C004&#10;刘七&#10;...&#10;&#10;数字/字母+数字 会自动识别为"编号""></textarea>
+          </div>
+          <div class="form-group">
+            <label>统一区域（可选，留空则不设置）</label>
+            <input class="form-input" id="batchDefaultDept" placeholder="如：华东区（所有批量导入人员共用此区域）">
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="batchAddPersonnel()">🔍 解析并添加</button>
+            <button class="btn btn-outline btn-sm" onclick="hideAddPersonnelForm()">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 搜索框 + 隐藏已完成开关 -->
+      <div class="filter-bar" style="margin-top:12px;">
+        <input type="text" id="personnelSearch" placeholder="🔍 搜索姓名、编号、区域..." oninput="renderPersonnel()" style="flex:1; min-width:200px; padding:10px 14px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; background:#fafbfc;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text-secondary); cursor:pointer; white-space:nowrap; padding:8px 12px; border:1.5px solid var(--border); border-radius:8px; background:#fafbfc; user-select:none;">
+          <input type="checkbox" id="hideCompletedPersonnel" onchange="renderPersonnel()" style="cursor:pointer;">
+          隐藏已完成
+        </label>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('personnelSearch').value=''; document.getElementById('hideCompletedPersonnel').checked=false; renderPersonnel();">清除</button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>姓名</th>
+              <th>编号</th>
+              <th>区域</th>
+              <th>备注</th>
+              <th>关联计时器</th>
+              <th>完成时间</th>
+              <th>用时</th>
+              <th>排名</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="personnelTableBody">
+            <!-- 动态渲染 -->
+          </tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="personnelEmpty">
+        <div class="icon">👤</div>
+        <p>暂无人员数据，点击"导入 Excel"或"手动添加"开始</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Tab 3: 记录存档 ==================== -->
+  <div class="tab-content" id="tab-records">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📋 完成记录</span>
+        <div class="btn-group">
+          <button class="btn btn-success btn-sm" onclick="exportRecords()">📤 导出记录</button>
+          <button class="btn btn-danger btn-sm" onclick="clearRecords()">🗑 清空记录</button>
+        </div>
+      </div>
+
+      <!-- 筛选栏 -->
+      <div class="filter-bar">
+        <select id="filterPersonnel" onchange="renderRecords()">
+          <option value="">全部人员</option>
+        </select>
+        <input type="date" id="filterDate" onchange="renderRecords()" placeholder="按日期筛选">
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('filterDate').value='';document.getElementById('filterPersonnel').value='';renderRecords();">清除筛选</button>
+        <button class="btn btn-outline btn-sm" onclick="expandAllGroups()">📂 全部展开</button>
+        <button class="btn btn-outline btn-sm" onclick="collapseAllGroups()">📁 全部折叠</button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>人员姓名</th>
+              <th>计时器名称</th>
+              <th>开始时间</th>
+              <th>结束时间</th>
+              <th>用时</th>
+              <th>排名</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTableBody">
+            <!-- 动态渲染 -->
+          </tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="recordsEmpty">
+        <div class="icon">📭</div>
+        <p>暂无完成记录，去计时器页面完成任务吧</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast 容器 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ============================================================
+//  用户认证 & 数据隔离
+// ============================================================
+const USERS_KEY = 'timerAppUsers';
+let currentUser = null;
+let storageKey = null;
+
+function getUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) { return {}; }
+}
+
+function saveUsers(users) {
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+async function hashPassword(pwd) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(pwd);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+//  数据存储层（按用户隔离）
+// ============================================================
+function getDefaultData() {
+  return {
+    timers: [],
+    personnel: [],
+    records: [],
+    completedCount: 0
+  };
+}
+
+function loadData() {
+  if (!storageKey) return getDefaultData();
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const defaults = getDefaultData();
+      for (const key of Object.keys(defaults)) {
+        if (!(key in parsed)) parsed[key] = defaults[key];
+      }
+      return parsed;
+    }
+  } catch (e) {
+    console.error('数据加载失败', e);
+  }
+  return getDefaultData();
+}
+
+function saveData() {
+  if (!storageKey) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(appData));
+  } catch (e) {
+    showToast('数据保存失败，请检查浏览器存储空间', 'error');
+  }
+}
+
+let appData = getDefaultData();
+
+// ============================================================
+//  工具函数
+// ============================================================
+function uuid() {
+  return Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+function formatTime(ms) {
+  if (ms < 0) ms = 0;
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.floor((ms % 3600000) / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  const millis = Math.floor((ms % 1000) / 10);
+  const pad = (n, d) => String(n).padStart(d, '0');
+  return {
+    h: pad(hours, 2),
+    m: pad(minutes, 2),
+    s: pad(seconds, 2),
+    ms: pad(millis, 2),
+    full: `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}`,
+    fullMs: `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}.${pad(millis, 2)}`
+  };
+}
+
+function formatDateTime(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.3s';
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+// ============================================================
+//  Tab 切换
+// ============================================================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    const tabId = btn.dataset.tab;
+    document.getElementById('tab-' + tabId).classList.add('active');
+    // 切换时刷新对应 Tab
+    if (tabId === 'timer') renderTimers();
+    if (tabId === 'personnel') { renderPersonnel(); updatePersonnelFilter(); }
+    if (tabId === 'records') { updatePersonnelFilter(); updateFilterOptions(); renderRecords(); }
+  });
+});
+
+// ============================================================
+//  全局计时器刷新定时器
+// ============================================================
+let refreshInterval = null;
+
+function startRefreshLoop() {
+  if (refreshInterval) return;
+  refreshInterval = setInterval(() => {
+    // 更新运行中的计时器显示
+    const now = Date.now();
+    let anyRunning = false;
+    appData.timers.forEach(t => {
+      if (t.status === 'running') {
+        t.elapsed = now - t.startTime;
+        anyRunning = true;
+      }
+    });
+    if (anyRunning) {
+      updateTimerDisplays();
+      saveData(); // 定期保存 elapsed
+    }
+  }, 50);
+}
+
+function stopRefreshLoop() {
+  // 检查是否还有运行中的计时器
+  const hasRunning = appData.timers.some(t => t.status === 'running');
+  if (!hasRunning && refreshInterval) {
+    clearInterval(refreshInterval);
+    refreshInterval = null;
+  }
+}
+
+function updateTimerDisplays() {
+  appData.timers.forEach(t => {
+    const displayEl = document.getElementById('timer-display-' + t.id);
+    if (displayEl) {
+      const fmt = formatTime(t.elapsed);
+      displayEl.innerHTML = `${fmt.h}:${fmt.m}:${fmt.s}<span class="ms">.${fmt.ms}</span>`;
+    }
+    const statusEl = document.getElementById('timer-status-' + t.id);
+    if (statusEl) {
+      statusEl.textContent = getStatusLabel(t.status);
+      statusEl.className = 'timer-status-badge status-' + t.status;
+    }
+    const cardEl = document.getElementById('timer-card-' + t.id);
+    if (cardEl) {
+      cardEl.className = 'timer-card ' + t.status;
+    }
+  });
+}
+
+function getStatusLabel(status) {
+  const map = { idle: '待开始', running: '计时中', paused: '已暂停', completed: '已完成' };
+  return map[status] || status;
+}
+
+// ============================================================
+//  Tab 1: 计时器功能
+// ============================================================
+function addTimer() {
+  const timer = {
+    id: uuid(),
+    name: '计时器 ' + (appData.timers.length + 1),
+    personnelId: null,
+    startTime: null,
+    elapsed: 0,
+    status: 'idle' // idle | running | paused | completed
+  };
+  appData.timers.push(timer);
+  saveData();
+  renderTimers();
+  showToast('计时器已添加', 'success');
+}
+
+function deleteTimer(id) {
+  if (!confirm('确定删除此计时器吗？')) return;
+  appData.timers = appData.timers.filter(t => t.id !== id);
+  saveData();
+  renderTimers();
+  stopRefreshLoop();
+  showToast('计时器已删除', 'info');
+}
+
+function startTimer(id) {
+  const timer = appData.timers.find(t => t.id === id);
+  if (!timer) return;
+  if (timer.status === 'completed') return;
+
+  if (timer.status === 'paused') {
+    // 从暂停恢复：调整 startTime
+    timer.startTime = Date.now() - timer.elapsed;
+  } else {
+    timer.startTime = Date.now();
+    timer.elapsed = 0;
+  }
+  timer.status = 'running';
+  saveData();
+  renderTimers();
+  startRefreshLoop();
+}
+
+function pauseTimer(id) {
+  const timer = appData.timers.find(t => t.id === id);
+  if (!timer || timer.status !== 'running') return;
+  timer.elapsed = Date.now() - timer.startTime;
+  timer.status = 'paused';
+  saveData();
+  renderTimers();
+  stopRefreshLoop();
+}
+
+function completeTimer(id) {
+  const timer = appData.timers.find(t => t.id === id);
+  if (!timer) return;
+  if (timer.status === 'completed') return;
+
+  // 计算最终用时
+  if (timer.status === 'running') {
+    timer.elapsed = Date.now() - timer.startTime;
+  }
+  timer.status = 'completed';
+  timer.startTime = timer.startTime || Date.now() - timer.elapsed;
+
+  // 自动存入记录
+  const personnel = timer.personnelId ? appData.personnel.find(p => p.id === timer.personnelId) : null;
+  // 排名基于现有记录数（按完成时间排序）
+  const rank = appData.records.length + 1;
+  appData.completedCount = rank;
+
+  const record = {
+    id: uuid(),
+    timerId: timer.id,
+    timerName: timer.name,
+    personnelId: timer.personnelId || null,
+    personnelName: personnel ? personnel.name : '未关联',
+    startTime: timer.startTime,
+    endTime: timer.startTime + timer.elapsed,
+    duration: timer.elapsed,
+    rank: rank
+  };
+  appData.records.unshift(record);
+
+  // 更新关联人员的完成信息
+  if (personnel) {
+    personnel.completionTime = formatDateTime(record.endTime);
+    personnel.duration = timer.elapsed;
+    personnel.rank = rank;
+    personnel.timerId = timer.id;
+  }
+
+  saveData();
+  renderTimers();
+  stopRefreshLoop();
+  showToast(`🎉 "${timer.name}" 完成！${personnel ? personnel.name : ''} 排名第 ${rank} 名`, 'success');
+}
+
+function resetTimer(id) {
+  const timer = appData.timers.find(t => t.id === id);
+  if (!timer) return;
+  timer.status = 'idle';
+  timer.startTime = null;
+  timer.elapsed = 0;
+  saveData();
+  renderTimers();
+  stopRefreshLoop();
+}
+
+function startAllTimers() {
+  const now = Date.now();
+  let anyStarted = false;
+  appData.timers.forEach(t => {
+    if (t.status === 'completed') return;
+    if (t.status === 'paused') {
+      t.startTime = now - t.elapsed;
+      t.status = 'running';
+      anyStarted = true;
+    } else if (t.status === 'idle') {
+      t.startTime = now;
+      t.elapsed = 0;
+      t.status = 'running';
+      anyStarted = true;
+    }
+  });
+  if (anyStarted) {
+    saveData();
+    renderTimers();
+    startRefreshLoop();
+    showToast('所有计时器已开始', 'success');
+  }
+}
+
+function pauseAllTimers() {
+  const now = Date.now();
+  let anyPaused = false;
+  appData.timers.forEach(t => {
+    if (t.status === 'running') {
+      t.elapsed = now - t.startTime;
+      t.status = 'paused';
+      anyPaused = true;
+    }
+  });
+  if (anyPaused) {
+    saveData();
+    renderTimers();
+    stopRefreshLoop();
+    showToast('所有计时器已暂停', 'info');
+  }
+}
+
+function resetAllTimers() {
+  if (!confirm('确定重置所有计时器吗？（已完成的不会被重置）')) return;
+  let anyReset = false;
+  appData.timers.forEach(t => {
+    if (t.status !== 'completed') {
+      t.status = 'idle';
+      t.startTime = null;
+      t.elapsed = 0;
+      anyReset = true;
+    }
+  });
+  if (anyReset) {
+    saveData();
+    renderTimers();
+    stopRefreshLoop();
+    showToast('所有计时器已重置', 'info');
+  }
+}
+
+function onTimerNameChange(id, newName) {
+  const timer = appData.timers.find(t => t.id === id);
+  if (timer) {
+    timer.name = newName || '未命名';
+    saveData();
+  }
+}
+
+function onTimerPersonnelChange(timerId, personnelId) {
+  const timer = appData.timers.find(t => t.id === timerId);
+  if (timer) {
+    timer.personnelId = personnelId || null;
+    saveData();
+    renderTimers(); // 刷新显示关联状态
+  }
+}
+
+function renderTimers() {
+  const grid = document.getElementById('timerGrid');
+  const searchBox = document.getElementById('timerSearch');
+  const keyword = searchBox ? searchBox.value.trim().toLowerCase() : '';
+
+  // 搜索过滤
+  let timers = appData.timers;
+  if (keyword) {
+    timers = timers.filter(t => {
+      if (t.name.toLowerCase().includes(keyword)) return true;
+      if (t.personnelId) {
+        const p = appData.personnel.find(p => p.id === t.personnelId);
+        if (p && (p.name.toLowerCase().includes(keyword) || (p.code && p.code.toLowerCase().includes(keyword)))) return true;
+      }
+      return false;
+    });
+  }
+
+  // 分离进行中和已完成
+  const activeTimers = timers.filter(t => t.status !== 'completed');
+  const completedTimers = timers.filter(t => t.status === 'completed');
+
+  // 渲染进行中
+  if (activeTimers.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column: 1 / -1;">
+        <div class="icon">⏱️</div>
+        <p>${keyword ? '没有匹配的计时器' : '暂无进行中的计时器，点击"+ 添加计时器"开始'}</p>
+      </div>`;
+  } else {
+    // 预生成所有人员选项 HTML
+    const allPersonnelItems = appData.personnel.map(p => {
+      const label = p.code ? `${p.name} (${p.code})` : p.name;
+      return `<div class="personnel-dropdown-item" data-pid="${p.id}" data-label="${escapeHtml(label)}" onmousedown="selectPersonnelItem(event, this)">${escapeHtml(label)}</div>`;
+    }).join('');
+
+    grid.innerHTML = activeTimers.map(t => renderTimerCard(t, allPersonnelItems)).join('');
+  }
+
+  // 渲染已完成折叠区
+  renderCompletedSection(completedTimers, keyword);
+}
+
+// 单个计时器卡片 HTML
+function renderTimerCard(t, allPersonnelItems) {
+  const fmt = formatTime(t.elapsed);
+  const isRunning = t.status === 'running';
+  const isPaused = t.status === 'paused';
+  const isIdle = t.status === 'idle';
+
+  let selectedPersonName = '';
+  if (t.personnelId) {
+    const p = appData.personnel.find(p => p.id === t.personnelId);
+    if (p) selectedPersonName = p.code ? `${p.name} (${p.code})` : p.name;
+  }
+
+  return `
+    <div class="timer-card ${t.status}" id="timer-card-${t.id}">
+      <div class="timer-card-header">
+        <input class="timer-name-input" value="${escapeHtml(t.name)}"
+          onchange="onTimerNameChange('${t.id}', this.value)">
+        <span class="timer-status-badge status-${t.status}" id="timer-status-${t.id}">${getStatusLabel(t.status)}</span>
+      </div>
+      <div class="personnel-search-wrapper">
+        <input class="form-input personnel-search-input"
+          value="${escapeHtml(selectedPersonName)}"
+          placeholder="🔍 搜索选择人员..."
+          data-timer-id="${t.id}"
+          autocomplete="off"
+          onfocus="showPersonnelDropdown(this)"
+          oninput="filterPersonnelDropdown(this)"
+          onblur="hidePersonnelDropdown(this)">
+        ${t.personnelId ? `<button class="personnel-search-clear" onmousedown="event.preventDefault();clearTimerPersonnel('${t.id}')" title="取消关联">✕</button>` : ''}
+        <div class="personnel-dropdown" data-timer-id="${t.id}">
+          ${allPersonnelItems}
+        </div>
+      </div>
+      <div class="timer-display" id="timer-display-${t.id}">
+        ${fmt.h}:${fmt.m}:${fmt.s}<span class="ms">.${fmt.ms}</span>
+      </div>
+      <div class="timer-actions">
+        ${isRunning ? `<button class="btn btn-warning btn-sm" onclick="pauseTimer('${t.id}')">⏸ 暂停</button>` : `<button class="btn btn-success btn-sm" onclick="startTimer('${t.id}')">▶ 开始</button>`}
+        ${!isIdle ? `<button class="btn btn-info btn-sm" onclick="completeTimer('${t.id}')">✅ 完成</button>` : ''}
+        <button class="btn btn-outline btn-sm" onclick="resetTimer('${t.id}')">↺ 重置</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTimer('${t.id}')">🗑</button>
+      </div>
+    </div>`;
+}
+
+// 已完成折叠区渲染
+function renderCompletedSection(completedTimers, keyword) {
+  const section = document.getElementById('completedSection');
+  const list = document.getElementById('completedTimerList');
+  const count = document.getElementById('completedCount');
+
+  if (!section || !list || !count) return;
+
+  if (completedTimers.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+
+  section.style.display = 'block';
+  count.textContent = `(${completedTimers.length})`;
+
+  // 如果用户正在搜索，显示所有匹配的已完成；否则保持折叠状态
+  const isExpanded = list.style.display !== 'none';
+
+  list.innerHTML = completedTimers.map(t => {
+    const fmt = formatTime(t.elapsed);
+    let personLabel = '<span style="color:#94a3b8;">未关联</span>';
+    if (t.personnelId) {
+      const p = appData.personnel.find(p => p.id === t.personnelId);
+      if (p) {
+        const rankStr = p.rank ? ` — 🏆 第${p.rank}名` : '';
+        personLabel = `<strong>${escapeHtml(p.name)}</strong>${rankStr}`;
+      }
+    }
+    return `
+      <div style="display:flex; align-items:center; padding:10px 16px; border-bottom:1px solid var(--border); gap:12px; font-size:14px;">
+        <span style="flex:1;"><strong>${escapeHtml(t.name)}</strong></span>
+        <span style="flex:1;">${personLabel}</span>
+        <span style="font-family:monospace; color:var(--text-secondary);">${fmt.full}</span>
+        <span style="font-size:12px; color:var(--text-secondary);">${formatDateTime(t.startTime + t.elapsed)}</span>
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();resetTimer('${t.id}')" title="重新启用">↺</button>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteTimer('${t.id}')">🗑</button>
+      </div>`;
+  }).join('');
+}
+
+function toggleCompletedSection() {
+  const list = document.getElementById('completedTimerList');
+  const arrow = document.getElementById('completedSectionArrow');
+  if (!list || !arrow) return;
+  if (list.style.display === 'none' || !list.style.display) {
+    list.style.display = 'block';
+    arrow.style.transform = 'rotate(90deg)';
+  } else {
+    list.style.display = 'none';
+    arrow.style.transform = 'rotate(0deg)';
+  }
+}
+
+function deleteCompletedTimers() {
+  const completedCount = appData.timers.filter(t => t.status === 'completed').length;
+  if (completedCount === 0) return;
+  if (!confirm(`确定清除全部 ${completedCount} 个已完成的计时器吗？\n\n（仅删除计时器卡片，人员和记录数据将保留）`)) return;
+  appData.timers = appData.timers.filter(t => t.status !== 'completed');
+  saveData();
+  renderTimers();
+  stopRefreshLoop();
+  showToast(`已清除 ${completedCount} 个已完成计时器`, 'info');
+}
+
+// ========== 人员搜索下拉组件 ==========
+function getDropdown(input) {
+  const wrapper = input.closest('.personnel-search-wrapper');
+  return wrapper ? wrapper.querySelector('.personnel-dropdown') : null;
+}
+
+function showPersonnelDropdown(input) {
+  const dropdown = getDropdown(input);
+  if (!dropdown) return;
+  dropdown.classList.add('show');
+  filterPersonnelDropdown(input);
+}
+
+function hidePersonnelDropdown(input) {
+  // 延迟关闭，等 mousedown 事件先触发
+  setTimeout(() => {
+    const dropdown = getDropdown(input);
+    if (dropdown && !dropdown.contains(document.activeElement)) {
+      dropdown.classList.remove('show');
+      // 如果输入内容不匹配任何人员，恢复之前的选择
+      const timerId = input.dataset.timerId;
+      const timer = appData.timers.find(t => t.id === timerId);
+      if (timer && timer.personnelId) {
+        const p = appData.personnel.find(p => p.id === timer.personnelId);
+        if (p) {
+          input.value = p.code ? `${p.name} (${p.code})` : p.name;
+        }
+      } else if (!input.value.trim()) {
+        input.value = '';
+      }
+    }
+  }, 150);
+}
+
+function filterPersonnelDropdown(input) {
+  const dropdown = getDropdown(input);
+  if (!dropdown) return;
+  dropdown.classList.add('show');
+  const keyword = input.value.trim().toLowerCase();
+  const items = dropdown.querySelectorAll('.personnel-dropdown-item');
+  let hasMatch = false;
+  items.forEach(item => {
+    const label = (item.dataset.label || '').toLowerCase();
+    if (!keyword || label.includes(keyword)) {
+      item.style.display = '';
+      hasMatch = true;
+    } else {
+      item.style.display = 'none';
+    }
+  });
+  // 无匹配时显示提示
+  let noMatch = dropdown.querySelector('.no-match');
+  if (!hasMatch) {
+    if (!noMatch) {
+      noMatch = document.createElement('div');
+      noMatch.className = 'personnel-dropdown-item no-match';
+      noMatch.textContent = '无匹配人员';
+      dropdown.appendChild(noMatch);
+    }
+    noMatch.style.display = '';
+  } else if (noMatch) {
+    noMatch.style.display = 'none';
+  }
+}
+
+function selectPersonnelItem(event, item) {
+  event.preventDefault(); // 阻止 input 失焦
+  const dropdown = item.closest('.personnel-dropdown');
+  const input = dropdown ? dropdown.parentElement.querySelector('.personnel-search-input') : null;
+  if (!input) return;
+
+  const pid = item.dataset.pid;
+  const label = item.dataset.label;
+  input.value = label;
+  dropdown.classList.remove('show');
+
+  const timerId = input.dataset.timerId;
+  onTimerPersonnelChange(timerId, pid);
+}
+
+function clearTimerPersonnel(timerId) {
+  onTimerPersonnelChange(timerId, null);
+  const input = document.querySelector(`.personnel-search-input[data-timer-id="${timerId}"]`);
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ============================================================
+//  Tab 2: 人员管理功能
+// ============================================================
+function showAddPersonnelForm() {
+  document.getElementById('addPersonnelForm').style.display = 'block';
+  switchAddMode('single');
+}
+
+function hideAddPersonnelForm() {
+  document.getElementById('addPersonnelForm').style.display = 'none';
+  document.getElementById('newPersonName').value = '';
+  document.getElementById('newPersonCode').value = '';
+  document.getElementById('newPersonDept').value = '';
+  document.getElementById('newPersonNote').value = '';
+  document.getElementById('batchPersonnelText').value = '';
+  document.getElementById('batchDefaultDept').value = '';
+}
+
+function switchAddMode(mode) {
+  const tabSingle = document.getElementById('tabSingle');
+  const tabBatch = document.getElementById('tabBatch');
+  const singleFields = document.getElementById('singleAddFields');
+  const batchFields = document.getElementById('batchAddFields');
+
+  if (mode === 'single') {
+    tabSingle.style.background = '#fff';
+    tabSingle.style.color = 'var(--text)';
+    tabBatch.style.background = 'transparent';
+    tabBatch.style.color = 'var(--text-secondary)';
+    singleFields.style.display = 'block';
+    batchFields.style.display = 'none';
+  } else {
+    tabBatch.style.background = '#fff';
+    tabBatch.style.color = 'var(--text)';
+    tabSingle.style.background = 'transparent';
+    tabSingle.style.color = 'var(--text-secondary)';
+    singleFields.style.display = 'none';
+    batchFields.style.display = 'block';
+  }
+}
+
+// 批量解析并添加人员
+function batchAddPersonnel() {
+  const text = document.getElementById('batchPersonnelText').value.trim();
+  if (!text) { showToast('请粘贴人员数据', 'error'); return; }
+  const defaultDept = document.getElementById('batchDefaultDept').value.trim();
+
+  // 按行分割
+  const lines = text.split(/[\n\r]+/).filter(line => line.trim());
+  let added = 0;
+  const errors = [];
+
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    // 尝试多种格式解析
+    const parsed = parsePersonLine(trimmed);
+    if (!parsed || !parsed.name) {
+      errors.push(`第${idx + 1}行无法识别：${trimmed}`);
+      return;
+    }
+
+    appData.personnel.push({
+      id: uuid(),
+      name: parsed.name,
+      code: parsed.code || '',
+      department: parsed.department || defaultDept,
+      notes: parsed.notes || '',
+      timerId: null,
+      completionTime: null,
+      duration: null,
+      rank: null
+    });
+    added++;
+  });
+
+  saveData();
+  hideAddPersonnelForm();
+  renderPersonnel();
+  renderTimers();
+
+  let msg = `成功添加 ${added} 名人员`;
+  if (errors.length > 0) {
+    msg += `，${errors.length} 行解析失败`;
+    console.warn('批量添加解析失败:', errors);
+  }
+  showToast(msg, added > 0 ? 'success' : 'error');
+}
+
+// 解析单行人员数据，支持多种格式
+function parsePersonLine(line) {
+  // 去除行首序号：1. / 1、/ 1) / (1) / 1.
+  let cleaned = line.replace(/^[\(\（]?\d+[\)\）\.\、\s]+/, '').trim();
+  if (!cleaned) cleaned = line.trim();
+
+  // 尝试按常见分隔符拆分：逗号(中英文)、空格、顿号
+  // 格式: 姓名 [分隔符] 编号 [分隔符] 区域 [分隔符] 备注
+  let parts;
+  if (cleaned.includes('，') || cleaned.includes(',') || cleaned.includes('\t')) {
+    parts = cleaned.split(/[，,\t]+/).map(s => s.trim()).filter(Boolean);
+  } else if (cleaned.includes(' ')) {
+    // 空格分隔
+    parts = cleaned.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  } else if (cleaned.includes('、')) {
+    parts = cleaned.split(/[、]+/).map(s => s.trim()).filter(Boolean);
+  } else {
+    // 无分隔符，整行作为姓名
+    return { name: cleaned };
+  }
+
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return { name: parts[0] };
+
+  // 智能识别：姓名总是第一个
+  const name = parts[0];
+
+  let code = '';
+  let department = '';
+  let notes = '';
+
+  // 从剩余部分中识别编号和区域
+  for (let i = 1; i < parts.length; i++) {
+    const part = parts[i];
+    if (!code && isLikelyCode(part)) {
+      code = part;
+    } else if (!department && isLikelyRegion(part)) {
+      department = part;
+    } else {
+      // 剩余作为备注
+      notes = notes ? notes + '; ' + part : part;
+    }
+  }
+
+  return { name, code, department, notes };
+}
+
+// 判断字符串是否像编号（纯数字、字母+数字、手机号）
+function isLikelyCode(str) {
+  // 纯数字（工号、手机号）
+  if (/^\d+$/.test(str)) return true;
+  // 字母+数字组合（如 A001, BH-123）
+  if (/^[A-Za-z]+[-\s]?\d+$/.test(str)) return true;
+  // 带区号的手机号格式
+  if (/^[\d\-\(\)\+\s]{7,}$/.test(str)) return true;
+  return false;
+}
+
+// 判断字符串是否像区域名
+function isLikelyRegion(str) {
+  if (str.length > 10) return false; // 太长的不是区域名
+  // 包含区域关键词
+  if (/[区省市县镇乡组队部处科室]/.test(str)) return true;
+  // 短纯中文（2-4个字）
+  if (/^[一-龥]{2,4}$/.test(str) && !/^\d+$/.test(str)) return true;
+  return false;
+}
+
+function addPersonnel() {
+  const name = document.getElementById('newPersonName').value.trim();
+  if (!name) { showToast('请输入姓名', 'error'); return; }
+  const code = document.getElementById('newPersonCode').value.trim();
+  const department = document.getElementById('newPersonDept').value.trim();
+  const notes = document.getElementById('newPersonNote').value.trim();
+
+  const person = {
+    id: uuid(),
+    name: name,
+    code: code,
+    department: department,
+    notes: notes,
+    timerId: null,
+    completionTime: null,
+    duration: null,
+    rank: null
+  };
+  appData.personnel.push(person);
+  saveData();
+  hideAddPersonnelForm();
+  renderPersonnel();
+  renderTimers(); // 更新计时器的人员下拉选项
+  showToast(`人员 "${name}" 已添加`, 'success');
+}
+
+function deletePersonnel(id) {
+  const person = appData.personnel.find(p => p.id === id);
+  if (!person) return;
+  if (!confirm(`确定删除人员 "${person.name}" 吗？关联的计时器将解除关联，相关排名将重新计算。`)) return;
+
+  // 解除关联的计时器
+  appData.timers.forEach(t => {
+    if (t.personnelId === id) {
+      t.personnelId = null;
+    }
+  });
+
+  // 删除该人员的相关记录
+  appData.records = appData.records.filter(r => r.personnelId !== id);
+
+  // 删除人员
+  appData.personnel = appData.personnel.filter(p => p.id !== id);
+
+  // 重新计算排名
+  recalculateRanks();
+
+  saveData();
+  renderPersonnel();
+  renderTimers();
+  renderRecords();
+  updatePersonnelFilter();
+  showToast(`人员 "${person.name}" 已删除`, 'info');
+}
+
+// 清理无主记录并重新计算排名
+function recalculateRanks() {
+  // 清理孤儿记录：personnelId 不在当前人员列表中的记录
+  const validIds = new Set(appData.personnel.map(p => p.id));
+  appData.records = appData.records.filter(r => {
+    // 保留未关联人员的记录（personnelId 为 null）和关联到有效人员的记录
+    return r.personnelId === null || validIds.has(r.personnelId);
+  });
+
+  // 只对关联了人员的记录排名（按结束时间升序）
+  const linked = appData.records
+    .filter(r => r.personnelId !== null)
+    .sort((a, b) => a.endTime - b.endTime);
+
+  // 重新分配排名
+  linked.forEach((r, i) => {
+    r.rank = i + 1;
+  });
+
+  // 未关联人员的记录不占排名
+  appData.records.forEach(r => {
+    if (r.personnelId === null) {
+      r.rank = null;
+    }
+  });
+
+  // 更新 completedCount（只有效关联记录数）
+  appData.completedCount = linked.length;
+
+  // 同步排名到人员
+  appData.personnel.forEach(p => {
+    const record = linked.find(r => r.personnelId === p.id);
+    if (record) {
+      p.rank = record.rank;
+      p.completionTime = formatDateTime(record.endTime);
+      p.duration = record.duration;
+      p.timerId = record.timerId;
+    } else {
+      p.rank = null;
+      p.completionTime = null;
+      p.duration = null;
+      p.timerId = null;
+    }
+  });
+}
+
+function importExcel(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+      if (rows.length < 2) {
+        showToast('文件为空或格式不正确，请使用模板格式', 'error');
+        return;
+      }
+
+      // 第一行为表头，查找列索引
+      const header = rows[0];
+      const nameIdx = header.findIndex(h => h && (h.includes('姓名') || h.toLowerCase().includes('name')));
+      const codeIdx = header.findIndex(h => h && (h.includes('编号') || h.includes('工号') || h.includes('手机号') || h.includes('电话') || h.toLowerCase().includes('code') || h.toLowerCase().includes('id') || h.toLowerCase().includes('phone')));
+      const deptIdx = header.findIndex(h => h && (h.includes('区域') || h.includes('部门') || h.includes('组别') || h.toLowerCase().includes('department')));
+      const noteIdx = header.findIndex(h => h && (h.includes('备注') || h.toLowerCase().includes('note')));
+
+      if (nameIdx === -1) {
+        showToast('未找到"姓名"列，请检查文件格式', 'error');
+        return;
+      }
+
+      let imported = 0;
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const name = (row[nameIdx] || '').toString().trim();
+        if (!name) continue;
+
+        const person = {
+          id: uuid(),
+          name: name,
+          code: codeIdx >= 0 ? (row[codeIdx] || '').toString().trim() : '',
+          department: deptIdx >= 0 ? (row[deptIdx] || '').toString().trim() : '',
+          notes: noteIdx >= 0 ? (row[noteIdx] || '').toString().trim() : '',
+          timerId: null,
+          completionTime: null,
+          duration: null,
+          rank: null
+        };
+        appData.personnel.push(person);
+        imported++;
+      }
+
+      saveData();
+      renderPersonnel();
+      renderTimers();
+      showToast(`成功导入 ${imported} 名人员`, 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('文件解析失败：' + err.message, 'error');
+    }
+    input.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function downloadTemplate() {
+  const template = [
+    ['姓名', '编号', '区域', '备注'],
+    ['张三', 'A001', '华东区', '示例备注'],
+    ['李四', 'B002', '华南区', ''],
+    ['王五', 'C003', '华北区', '']
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(template);
+  ws['!cols'] = [{wch:12}, {wch:12}, {wch:12}, {wch:20}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '人员导入模板');
+  XLSX.writeFile(wb, '人员导入模板.xlsx');
+  showToast('模板已下载', 'success');
+}
+
+function syncTimerData() {
+  // 从计时器数据同步完成状态到人员
+  let synced = 0;
+  appData.timers.forEach(t => {
+    if (t.status === 'completed' && t.personnelId) {
+      const person = appData.personnel.find(p => p.id === t.personnelId);
+      if (person) {
+        // 查找该计时器对应的记录
+        const record = appData.records.find(r => r.timerId === t.id);
+        if (record) {
+          person.completionTime = formatDateTime(record.endTime);
+          person.duration = record.duration;
+          person.rank = record.rank;
+          person.timerId = t.id;
+          synced++;
+        }
+      }
+    }
+  });
+  saveData();
+  renderPersonnel();
+  showToast(`同步完成，更新了 ${synced} 条人员数据`, 'success');
+}
+
+function exportPersonnel() {
+  const data = [['序号', '姓名', '编号', '区域', '备注', '关联计时器', '完成时间', '用时', '排名']];
+  appData.personnel.forEach((p, i) => {
+    const timer = p.timerId ? appData.timers.find(t => t.id === p.timerId) : null;
+    data.push([
+      i + 1,
+      p.name,
+      p.code || '-',
+      p.department,
+      p.notes,
+      timer ? timer.name : '-',
+      p.completionTime || '-',
+      p.duration ? formatTime(p.duration).full : '-',
+      p.rank ? `第${p.rank}名` : '-'
+    ]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{wch:6},{wch:12},{wch:12},{wch:12},{wch:16},{wch:14},{wch:22},{wch:12},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '人员排名表');
+  XLSX.writeFile(wb, `人员排名表_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast('排名表已导出', 'success');
+}
+
+function renderPersonnel() {
+  const tbody = document.getElementById('personnelTableBody');
+  const empty = document.getElementById('personnelEmpty');
+  const searchBox = document.getElementById('personnelSearch');
+  const hideCompleted = document.getElementById('hideCompletedPersonnel');
+  const keyword = searchBox ? searchBox.value.trim().toLowerCase() : '';
+  const hideDone = hideCompleted ? hideCompleted.checked : false;
+
+  // 搜索过滤
+  let list = appData.personnel;
+  if (keyword) {
+    list = list.filter(p =>
+      p.name.toLowerCase().includes(keyword) ||
+      (p.code && p.code.toLowerCase().includes(keyword)) ||
+      (p.department && p.department.toLowerCase().includes(keyword)) ||
+      (p.notes && p.notes.toLowerCase().includes(keyword))
+    );
+  }
+
+  // 隐藏已完成人员
+  if (hideDone) {
+    list = list.filter(p => !p.rank);
+  }
+
+  if (list.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    let msg = '暂无人员数据，点击"导入 Excel"或"手动添加"开始';
+    if (keyword && hideDone) msg = '没有匹配的人员（已隐藏已完成）';
+    else if (keyword) msg = '没有匹配的人员';
+    else if (hideDone) msg = '所有人员均已完成，取消"隐藏已完成"查看';
+    empty.querySelector('p').textContent = msg;
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = list.map((p, i) => {
+    const timer = p.timerId ? appData.timers.find(t => t.id === p.timerId) : null;
+    let rankHtml = '-';
+    if (p.rank) {
+      let rankClass = 'rank-other';
+      if (p.rank === 1) rankClass = 'rank-1';
+      else if (p.rank === 2) rankClass = 'rank-2';
+      else if (p.rank === 3) rankClass = 'rank-3';
+      rankHtml = `<span class="rank-badge ${rankClass}">${p.rank}</span>`;
+    }
+
+    return `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${escapeHtml(p.name)}</strong></td>
+        <td>${escapeHtml(p.code || '-')}</td>
+        <td>${escapeHtml(p.department || '-')}</td>
+        <td>${escapeHtml(p.notes || '-')}</td>
+        <td>${timer ? escapeHtml(timer.name) : '<span style="color:#94a3b8;">未关联</span>'}</td>
+        <td>${p.completionTime || '<span style="color:#94a3b8;">未完成</span>'}</td>
+        <td>${p.duration ? formatTime(p.duration).full : '-'}</td>
+        <td>${rankHtml}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deletePersonnel('${p.id}')">🗑</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ============================================================
+//  Tab 3: 记录存档功能
+// ============================================================
+function updatePersonnelFilter() {
+  const select = document.getElementById('filterPersonnel');
+  if (!select) return;
+  const currentVal = select.value;
+
+  // 收集所有在记录中出现过的人员（去重）
+  const seen = new Map();
+  appData.records.forEach(r => {
+    if (r.personnelId && !seen.has(r.personnelId)) {
+      seen.set(r.personnelId, r.personnelName);
+    }
+  });
+  // 也加入当前人员列表中的人员
+  appData.personnel.forEach(p => {
+    if (!seen.has(p.id)) {
+      seen.set(p.id, p.name);
+    }
+  });
+
+  let opts = '<option value="">全部人员</option>';
+  seen.forEach((name, id) => {
+    opts += `<option value="${id}" ${id === currentVal ? 'selected' : ''}>${escapeHtml(name)}</option>`;
+  });
+  select.innerHTML = opts;
+}
+
+function updateFilterOptions() {
+  updatePersonnelFilter();
+}
+
+function renderRecords() {
+  const container = document.getElementById('recordsTableBody');
+  const empty = document.getElementById('recordsEmpty');
+
+  const filterPerson = document.getElementById('filterPersonnel')?.value || '';
+  const filterDate = document.getElementById('filterDate')?.value || '';
+
+  let records = [...appData.records];
+
+  if (filterPerson) {
+    records = records.filter(r => r.personnelId === filterPerson);
+  }
+  if (filterDate) {
+    records = records.filter(r => {
+      const d = new Date(r.endTime);
+      const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      return ds === filterDate;
+    });
+  }
+
+  if (records.length === 0) {
+    container.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // 按日期分组
+  const groups = new Map();
+  records.forEach(r => {
+    const d = new Date(r.endTime);
+    const dateKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (!groups.has(dateKey)) groups.set(dateKey, []);
+    groups.get(dateKey).push(r);
+  });
+
+  // 渲染分组折叠视图
+  let html = '';
+  let globalIdx = 0;
+  groups.forEach((groupRecords, dateKey) => {
+    const groupId = 'record-group-' + dateKey.replace(/-/g, '');
+    const totalDuration = groupRecords.reduce((sum, r) => sum + r.duration, 0);
+    html += `
+      <tr class="record-group-header" onclick="toggleRecordGroup('${groupId}')" style="cursor:pointer; background:#f8fafc;">
+        <td colspan="7" style="padding:10px 14px;">
+          <span id="${groupId}-arrow" style="display:inline-block;transition:transform 0.2s;margin-right:8px;font-size:12px;">▶</span>
+          <strong>📅 ${dateKey}</strong>
+          <span style="margin-left:12px;color:var(--text-secondary);font-size:13px;">
+            ${groupRecords.length} 条记录 · 累计用时 ${formatTime(totalDuration).full}
+          </span>
+        </td>
+      </tr>
+      <tbody class="record-group-body" id="${groupId}" style="display:none;">`;
+
+    groupRecords.forEach(r => {
+      globalIdx++;
+      let rankHtml = '-';
+      if (r.rank) {
+        let rankClass = 'rank-other';
+        if (r.rank === 1) rankClass = 'rank-1';
+        else if (r.rank === 2) rankClass = 'rank-2';
+        else if (r.rank === 3) rankClass = 'rank-3';
+        rankHtml = `<span class="rank-badge ${rankClass}">${r.rank}</span>`;
+      }
+      html += `
+        <tr>
+          <td>${globalIdx}</td>
+          <td>${escapeHtml(r.personnelName)}</td>
+          <td>${escapeHtml(r.timerName)}</td>
+          <td>${formatDateTime(r.startTime)}</td>
+          <td>${formatDateTime(r.endTime)}</td>
+          <td>${formatTime(r.duration).full}</td>
+          <td>${rankHtml}</td>
+        </tr>`;
+    });
+
+    html += '</tbody>';
+  });
+
+  container.innerHTML = html;
+
+  // 默认展开所有组
+  document.querySelectorAll('.record-group-body').forEach(g => g.style.display = '');
+  document.querySelectorAll('[id$="-arrow"]').forEach(a => a.style.transform = 'rotate(90deg)');
+}
+
+function toggleRecordGroup(groupId) {
+  const body = document.getElementById(groupId);
+  const arrow = document.getElementById(groupId + '-arrow');
+  if (!body || !arrow) return;
+  if (body.style.display === 'none' || !body.style.display) {
+    body.style.display = '';
+    arrow.style.transform = 'rotate(90deg)';
+  } else {
+    body.style.display = 'none';
+    arrow.style.transform = 'rotate(0deg)';
+  }
+}
+
+function expandAllGroups() {
+  document.querySelectorAll('.record-group-body').forEach(g => g.style.display = '');
+  document.querySelectorAll('[id$="-arrow"]').forEach(a => a.style.transform = 'rotate(90deg)');
+}
+
+function collapseAllGroups() {
+  document.querySelectorAll('.record-group-body').forEach(g => g.style.display = 'none');
+  document.querySelectorAll('[id$="-arrow"]').forEach(a => a.style.transform = 'rotate(0deg)');
+}
+
+function exportRecords() {
+  const data = [['序号', '人员姓名', '计时器名称', '开始时间', '结束时间', '用时', '排名']];
+  appData.records.forEach((r, i) => {
+    data.push([
+      i + 1,
+      r.personnelName,
+      r.timerName,
+      formatDateTime(r.startTime),
+      formatDateTime(r.endTime),
+      formatTime(r.duration).full,
+      r.rank ? `第${r.rank}名` : '-'
+    ]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{wch:6},{wch:12},{wch:14},{wch:22},{wch:22},{wch:12},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '完成记录');
+  XLSX.writeFile(wb, `计时记录_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast('记录已导出', 'success');
+}
+
+function clearRecords() {
+  if (!confirm('确定清空所有完成记录吗？此操作不可恢复！')) return;
+  appData.records = [];
+  appData.completedCount = 0;
+  // 清除人员的完成状态
+  appData.personnel.forEach(p => {
+    p.completionTime = null;
+    p.duration = null;
+    p.rank = null;
+    p.timerId = null;
+  });
+  saveData();
+  renderRecords();
+  renderPersonnel();
+  showToast('所有记录已清空', 'info');
+}
+
+// ============================================================
+//  登录 / 注册 / 登出
+// ============================================================
+let loginMode = 'login';
+
+function switchLoginTab(mode) {
+  loginMode = mode;
+  document.getElementById('loginTabLogin').style.background = mode === 'login' ? '#fff' : 'transparent';
+  document.getElementById('loginTabLogin').style.color = mode === 'login' ? 'var(--text)' : 'var(--text-secondary)';
+  document.getElementById('loginTabRegister').style.background = mode === 'register' ? '#fff' : 'transparent';
+  document.getElementById('loginTabRegister').style.color = mode === 'register' ? 'var(--text)' : 'var(--text-secondary)';
+  document.getElementById('loginFields').style.display = mode === 'login' ? 'block' : 'none';
+  document.getElementById('registerFields').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('regError').textContent = '';
+}
+
+async function doLogin() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+
+  if (!username || !password) { errEl.textContent = '请输入用户名和密码'; return; }
+
+  const users = getUsers();
+  if (!users[username]) { errEl.textContent = '用户不存在，请先注册'; return; }
+
+  const hash = await hashPassword(password);
+  if (users[username] !== hash) { errEl.textContent = '密码错误'; return; }
+
+  // 登录成功
+  currentUser = username;
+  storageKey = 'timerAppData_' + username;
+  appData = loadData();
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
+  document.getElementById('currentUserBadge').textContent = '👤 ' + username;
+  initApp();
+}
+
+async function doRegister() {
+  const username = document.getElementById('regUsername').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const password2 = document.getElementById('regPassword2').value;
+  const errEl = document.getElementById('regError');
+  errEl.textContent = '';
+
+  if (!username || !password) { errEl.textContent = '请输入用户名和密码'; return; }
+  if (username.length < 2) { errEl.textContent = '用户名至少2个字符'; return; }
+  if (password.length < 6) { errEl.textContent = '密码至少6位'; return; }
+  if (password !== password2) { errEl.textContent = '两次密码不一致'; return; }
+
+  const users = getUsers();
+  if (users[username]) { errEl.textContent = '用户名已存在，请直接登录'; return; }
+
+  const hash = await hashPassword(password);
+  users[username] = hash;
+  saveUsers(users);
+
+  // 自动登录
+  currentUser = username;
+  storageKey = 'timerAppData_' + username;
+  appData = getDefaultData();
+  saveData();
+  document.getElementById('loginOverlay').style.display = 'none';
+  document.getElementById('appContainer').style.display = 'block';
+  document.getElementById('currentUserBadge').textContent = '👤 ' + username;
+  initApp();
+  showToast('注册成功，欢迎使用！', 'success');
+}
+
+function doLogout() {
+  if (!confirm('确定退出登录吗？数据已保存。')) return;
+  stopRefreshLoop();
+  currentUser = null;
+  storageKey = null;
+  appData = getDefaultData();
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('appContainer').style.display = 'none';
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+  document.getElementById('loginError').textContent = '';
+  switchLoginTab('login');
+}
+
+// 按回车键登录
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && document.getElementById('loginOverlay').style.display !== 'none') {
+    if (loginMode === 'login') doLogin();
+    else doRegister();
+  }
+});
+
+// ============================================================
+//  初始化（登录后调用）
+// ============================================================
+function initApp() {
+  // 启动时清理孤儿记录并重新计算排名
+  recalculateRanks();
+  saveData();
+
+  renderTimers();
+  renderPersonnel();
+  renderRecords();
+  updatePersonnelFilter();
+
+  // 如果有正在运行的计时器，恢复刷新循环
+  const hasRunning = appData.timers.some(t => t.status === 'running');
+  if (hasRunning) {
+    const now = Date.now();
+    appData.timers.forEach(t => {
+      if (t.status === 'running' && t.startTime) {
+        t.elapsed = now - t.startTime;
+      }
+    });
+    startRefreshLoop();
+  }
+}
+
+// 页面加载时检查是否已有用户（自动登录暂不支持，需手动登录）
+// 始终先显示登录页
+document.getElementById('loginOverlay').style.display = 'flex';
+document.getElementById('appContainer').style.display = 'none';
+
+console.log('✅ 计时器已就绪（请登录）');
+
+// ============================================================
+//  Service Worker 注册（PWA 离线支持）
+// ============================================================
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(reg => console.log('📦 Service Worker 已注册'))
+    .catch(err => console.log('Service Worker 注册失败:', err));
+}
+
+// ============================================================
+//  PWA 安装提示
+// ============================================================
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // 显示安装按钮
+  const installBtn = document.getElementById('pwaInstallBtn');
+  if (installBtn) installBtn.style.display = 'flex';
+});
+
+function installPWA() {
+  if (!deferredPrompt) {
+    showToast('请通过浏览器菜单 "添加到主屏幕" 来安装', 'info');
+    return;
+  }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(result => {
+    if (result.outcome === 'accepted') {
+      showToast('添加到主屏幕成功！', 'success');
+      document.getElementById('pwaInstallBtn').style.display = 'none';
+    }
+    deferredPrompt = null;
+  });
+}
+
+// 如果已以 standalone 模式运行则隐藏安装按钮
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  const installBtn = document.getElementById('pwaInstallBtn');
+  if (installBtn) installBtn.style.display = 'none';
+}
+</script>
+
+</body>
+</html>

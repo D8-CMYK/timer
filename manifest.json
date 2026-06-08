@@ -1,0 +1,18 @@
+{
+  "name": "计时器",
+  "short_name": "计时器",
+  "description": "批量计时 · 人员管理 · 排名导出",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f0f2f7",
+  "theme_color": "#4f6ef7",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
